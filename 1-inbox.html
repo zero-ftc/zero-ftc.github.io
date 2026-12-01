@@ -1,0 +1,44 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow"><title>Zero FTC</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#251f21;background:#fcfbfa}
+#lock{max-width:340px;margin:18vh auto;padding:0 20px}#lock h1{font-size:22px;font-weight:500}#lock input{width:100%;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:10px}#lock button{margin-top:10px;width:100%;padding:12px;font-size:16px;border:0;border-radius:10px;background:#251f21;color:#fff}#err{color:#b3261e;min-height:20px;margin-top:8px}
+#app{display:none;height:100%}#side{width:300px;border-right:1px solid #eae9ea;overflow:auto;height:100%;float:left}#main{margin-left:300px;height:100%;display:flex;flex-direction:column}
+.hd{padding:14px 16px;font-weight:600;border-bottom:1px solid #eae9ea}.sub{font-weight:400;font-size:12px;color:#777}
+.row{padding:12px 16px;cursor:pointer;border-bottom:1px solid #f1f0f1}.row.on{background:#eef1f8}.row b{display:block}.row span{font-size:12px;color:#777;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#thread{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px}.b{max-width:75%;padding:9px 13px;border-radius:18px;white-space:pre-wrap}.us{align-self:flex-end;background:#3b6fd4;color:#fff}.them{align-self:flex-start;background:#eceaec}.q{opacity:.6}.note{font-size:11px;color:#999;align-self:flex-end}
+#reply{border-top:1px solid #eae9ea;height:260px}#reply iframe{width:100%;height:100%;border:0}#back{display:none}
+@media(max-width:700px){#side{width:100%;float:none}#main{margin-left:0;display:none}#app.t #side{display:none}#app.t #main{display:flex}#back{display:inline;margin-right:8px;cursor:pointer}}
+</style></head><body>
+<div id=lock><h1>Zero FTC messages</h1><input id=pw type=password placeholder=Passphrase autocomplete=current-password><button id=go>Unlock</button><div id=err></div></div>
+<div id=app><div id=side><div class=hd>Messages<div class=sub id=upd></div></div><div id=list></div></div>
+<div id=main><div class=hd><span id=back>&larr;</span><span id=ttl></span><div class=sub id=tsub></div></div><div id=thread></div><div id=reply></div></div></div>
+<script>
+const $=id=>document.getElementById(id),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function unlock(){
+ $('err').textContent='';
+ try{const e=await (await fetch('inbox.enc?'+Date.now())).json();
+ const km=await crypto.subtle.importKey('raw',new TextEncoder().encode($('pw').value),'PBKDF2',false,['deriveKey']);
+ const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub(e.s),iterations:600000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+ const d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(e.i)},k,ub(e.c))));
+ $('lock').style.display='none';$('app').style.display='block';render(d)}catch(x){$('err').textContent='Wrong passphrase or file not ready.'}
+}
+$('go').onclick=unlock;$('pw').onkeydown=e=>{if(e.key==='Enter')unlock()};
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function render(d){
+ $('upd').textContent='Updated '+d.u;let h='';
+ d.teams.forEach((t,i)=>{const l=t.m.length?t.m[t.m.length-1].t:'';h+=`<div class=row data-i=${i}><b>${esc(t.n)}</b><span>${esc(t.s)}</span><span>${esc(l)}</span></div>`});
+ (d.others||[]).forEach(o=>{h+=`<div class=row style="cursor:default"><b>${esc(o.n)}</b><span>${esc(o.c)} · ${esc(o.s)}</span></div>`});
+ $('list').innerHTML=h;
+ $('list').onclick=e=>{const r=e.target.closest('.row[data-i]');if(r)show(d,+r.dataset.i)};
+ $('back').onclick=()=>$('app').classList.remove('t');
+ if(d.teams.length)show(d,0,true)
+}
+function show(d,i,quiet){const t=d.teams[i];
+ document.querySelectorAll('.row').forEach(r=>r.classList.toggle('on',r.dataset.i==i));
+ if(!quiet)$('app').classList.add('t');
+ $('ttl').textContent=t.n;$('tsub').textContent='@'+t.h.replace(/^@/,'')+' · '+t.s;
+ $('thread').innerHTML=t.m.map(m=>`<div class="b ${m.w}${m.q?' q':''}">${esc(m.t)}</div>${m.q?'<div class=note>sending...</div>':''}`).join('')||'<div class=sub>No messages yet.</div>';
+ $('thread').scrollTop=1e9;
+ $('reply').innerHTML=`<iframe src="${t.f}" title="Reply"></iframe>`;
+}
+</script></body></html>

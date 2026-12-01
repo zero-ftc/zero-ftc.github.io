@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><title>enc</title>
+<input id=pw type=password autocomplete=off><button id=go>go</button><pre id=out></pre>
+<script>
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+document.getElementById('go').onclick=async()=>{
+ const pw=document.getElementById('pw').value, pt=new TextEncoder().encode(window.__plain||'');
+ if(pw.length<12){document.getElementById('out').textContent='ERR short';return}
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt']);
+ const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,pt);
+ document.getElementById('out').textContent=JSON.stringify({s:b64(salt),i:b64(iv),c:b64(c)});
+};
+</script>
